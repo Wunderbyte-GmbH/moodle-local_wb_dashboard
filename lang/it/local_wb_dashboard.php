@@ -67,6 +67,8 @@ $string['error:missingfilterkey'] = 'Lo shortcode chartfilter richiede un argome
 $string['error:missingparam'] = 'Parametro obbligatorio "{$a}" mancante.';
 $string['error:missingsource'] = 'Lo shortcode chart richiede un argomento "source".';
 $string['error:noreportdata'] = 'Il report selezionato non ha restituito dati.';
+$string['error:toomanyrows'] = 'Il report restituisce più di {$a} righe e non può essere mostrato nella dashboard. Restringi i filtri o contatta l\'amministratore.';
+$string['error:toomanyruns'] = 'Troppe richieste di report in poco tempo. Attendi un minuto e riprova.';
 $string['error:unknownbarmode'] = 'Modalità barra "{$a}" della top list sconosciuta.';
 $string['error:unknowncharttype'] = 'Tipo di grafico "{$a}" sconosciuto.';
 $string['error:unknowndetailtemplate'] = 'Nessun template di dettaglio denominato "{$a}" è configurato (vedi l\'impostazione di amministrazione "Template di dettaglio").';
@@ -96,6 +98,10 @@ $string['settings:maxfilteroptions_desc'] = 'Quante opzioni può raccogliere un 
     . 'ampia — ad esempio tutti gli utenti del sito — richiede un valore superiore ai 500 predefiniti, altrimenti '
     . 'l\'elenco viene troncato silenziosamente; un valore inferiore evita menu a tendina molto lunghi. Le opzioni '
     . 'dichiarate dal filtro di selezione del report non vengono mai limitate.';
+$string['settings:maxreportrows'] = 'Numero massimo di righe del report';
+$string['settings:maxreportrows_desc'] = 'Quante righe al massimo può restituire alla dashboard una singola esecuzione del report. Un risultato più grande viene rifiutato con un errore e non troncato, perché dati troncati darebbero totali errati. 0 disattiva il limite. Le esportazioni non sono interessate.';
+$string['settings:maxuncachedruns'] = 'Numero massimo di esecuzioni del report non in cache al minuto';
+$string['settings:maxuncachedruns_desc'] = 'Quante esecuzioni del report può avviare un utente al minuto. Vengono contate solo le richieste non servite dalla cache. Una pagina con 30 grafici richiede 30 esecuzioni per ogni modifica dei filtri: scegli quindi un valore pari a più volte il carico della dashboard più grande. 0 disattiva il limite.';
 $string['shortcode:chart'] = 'Visualizza un grafico da una sorgente dati (tipo, sorgente e filtri configurabili).';
 $string['shortcode:chartfilter'] = 'Visualizza un controllo filtro a livello di pagina a cui reagiscono tutti i grafici della pagina.';
 $string['shortcode:digits'] = 'Visualizza un singolo valore numerico (numero, conteggio o percentuale) come campo stilizzabile.';

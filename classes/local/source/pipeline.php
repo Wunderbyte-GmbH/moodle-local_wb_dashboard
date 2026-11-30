@@ -77,6 +77,8 @@ class pipeline {
             return $cached;
         }
 
+        // A cache miss runs the report: count it against the user's limit.
+        run_limiter::register();
         $data = $source->fetch($cleanparams, $constraints);
         $cache->set($cachekey, $data);
         return $data;

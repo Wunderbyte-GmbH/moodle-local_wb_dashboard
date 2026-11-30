@@ -389,4 +389,53 @@ final class locked_filters_test extends \advanced_testcase {
         $this->assertSame(['Bob Two'], $config['data']['labels']);
         $this->assertEquals($stored, \core_reportbuilder\local\helpers\user_filter_manager::get($reportid));
     }
+
+    /**
+     * A report result above the maxreportrows setting is refused, not truncated.
+     */
+    public function test_pipeline_refuses_results_above_the_row_cap(): void {
+        $this->resetAfterTest();
+        $this->getDataGenerator()->create_user(['firstname' => 'Ann', 'lastname' => 'One']);
+        $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastname' => 'Two']);
+        $reportid = $this->create_users_report();
+        $this->setAdminUser();
+        set_config('maxreportrows', 1, 'local_wb_dashboard');
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('error:toomanyrows', 'local_wb_dashboard', 1));
+        get_chart_data::execute(
+            'reportbuilder',
+            'bar',
+            $this->pairs([
+                'report' => $reportid,
+                'categoryfield' => 'user:fullname',
+                'valuefield' => 'user:fullname',
+            ]),
+            [],
+            '',
+            ''
+        );
+    }
+
+    /**
+     * The uncached-run limiter is off by default and blocks once the per-user
+     * limit of the current minute is used up.
+     */
+    public function test_run_limiter_blocks_above_the_configured_limit(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        // Off by default: any number of runs passes.
+        for ($i = 0; $i < 5; $i++) {
+            \local_wb_dashboard\local\source\run_limiter::register();
+        }
+
+        set_config('maxuncachedruns', 2, 'local_wb_dashboard');
+        \local_wb_dashboard\local\source\run_limiter::register();
+        \local_wb_dashboard\local\source\run_limiter::register();
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('error:toomanyruns', 'local_wb_dashboard'));
+        \local_wb_dashboard\local\source\run_limiter::register();
+    }
 }

@@ -20,6 +20,7 @@ use local_wb_dashboard\local\dto\filter_constraint;
 use local_wb_dashboard\local\source\grouped_option_provider_interface;
 use local_wb_dashboard\local\source\option_provider_interface;
 use local_wb_dashboard\local\source\pipeline;
+use local_wb_dashboard\local\source\run_limiter;
 use local_wb_dashboard\local\source\source_interface;
 use local_wb_dashboard\local\source\source_registry;
 
@@ -130,6 +131,7 @@ final class dynamic_options {
         $cachekey = self::cache_key(['flat', $name, pipeline::cache_user_scope($source, $params), $field, $params], $constraints);
         $options = $cache->get($cachekey);
         if ($options === false) {
+            run_limiter::register();
             $options = $source->get_filter_options($params, $field, $constraints);
             $cache->set($cachekey, $options);
         }
@@ -167,6 +169,7 @@ final class dynamic_options {
         );
         $groups = $cache->get($cachekey);
         if ($groups === false) {
+            run_limiter::register();
             $groups = $source->get_grouped_filter_options($params, $groupfield, $valuefield, $scopevalue, $constraints);
             $cache->set($cachekey, $groups);
         }

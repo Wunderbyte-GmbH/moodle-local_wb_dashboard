@@ -67,6 +67,8 @@ $string['error:missingfilterkey'] = 'Der Shortcode chartfilter benötigt ein Arg
 $string['error:missingparam'] = 'Erforderlicher Parameter "{$a}" fehlt.';
 $string['error:missingsource'] = 'Der Shortcode chart benötigt ein Argument "source".';
 $string['error:noreportdata'] = 'Der ausgewählte Bericht hat keine Daten zurückgegeben.';
+$string['error:toomanyrows'] = 'Der Bericht liefert mehr als {$a} Zeilen und kann im Dashboard nicht angezeigt werden. Bitte schränken Sie die Filter ein oder wenden Sie sich an Ihre Administration.';
+$string['error:toomanyruns'] = 'Zu viele Berichtsabfragen in kurzer Zeit. Bitte warten Sie eine Minute und versuchen Sie es erneut.';
 $string['error:unknownbarmode'] = 'Unbekannter Balkenmodus "{$a}" für die Topliste.';
 $string['error:unknowncharttype'] = 'Unbekannter Diagrammtyp "{$a}".';
 $string['error:unknowndetailtemplate'] = 'Es ist kein Detail-Template mit dem Namen "{$a}" konfiguriert (siehe die Administrationseinstellung "Detail-Templates").';
@@ -96,6 +98,10 @@ $string['settings:maxfilteroptions_desc'] = 'Wie viele Optionen ein Auswahlfilte
     . 'alle Nutzerinnen und Nutzer der Website — braucht einen höheren Wert als die voreingestellten 500, sonst wird '
     . 'die Liste stillschweigend abgeschnitten; ein niedrigerer Wert hält sehr lange Auswahllisten von der Seite fern. '
     . 'Optionen, die der Bericht in seinem eigenen Auswahlfilter deklariert, werden nie begrenzt.';
+$string['settings:maxreportrows'] = 'Maximale Anzahl Berichtszeilen';
+$string['settings:maxreportrows_desc'] = 'Wie viele Zeilen ein Berichtsdurchlauf höchstens an das Dashboard liefern darf. Ein größeres Ergebnis wird mit einer Fehlermeldung abgelehnt und nicht abgeschnitten, da abgeschnittene Daten falsche Summen ergäben. 0 deaktiviert die Grenze. Exporte sind nicht betroffen.';
+$string['settings:maxuncachedruns'] = 'Maximale Anzahl ungecachter Berichtsdurchläufe pro Minute';
+$string['settings:maxuncachedruns_desc'] = 'Wie viele Berichtsdurchläufe ein Nutzerkonto pro Minute auslösen darf. Gezählt werden nur Anfragen, die nicht aus dem Cache beantwortet werden. Eine Seite mit 30 Diagrammen benötigt 30 Durchläufe pro Filteränderung; wählen Sie daher einen Wert, der ein Mehrfaches über der Last Ihres größten Dashboards liegt. 0 deaktiviert die Grenze.';
 $string['shortcode:chart'] = 'Rendert ein Diagramm aus einer Datenquelle (Typ, Quelle und Filter konfigurierbar).';
 $string['shortcode:chartfilter'] = 'Rendert ein Filter-Steuerelement auf Seitenebene, auf das alle Diagramme der Seite reagieren.';
 $string['shortcode:digits'] = 'Rendert einen einzelnen numerischen Wert (Zahl, Anzahl oder Prozentsatz) als gestaltbares Feld.';

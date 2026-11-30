@@ -68,6 +68,26 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // Upper bound on the rows one dashboard report run may return. A larger
+    // result is refused with an error instead of being loaded into memory.
+    $settings->add(new admin_setting_configtext(
+        'local_wb_dashboard/maxreportrows',
+        get_string('settings:maxreportrows', 'local_wb_dashboard'),
+        get_string('settings:maxreportrows_desc', 'local_wb_dashboard'),
+        \local_wb_dashboard\local\source\sources\reportbuilder\reporthandler::DEFAULT_MAX_ROWS,
+        PARAM_INT
+    ));
+
+    // How many uncached report runs one user may trigger per minute. Off by
+    // default: measure real dashboard load before choosing a value.
+    $settings->add(new admin_setting_configtext(
+        'local_wb_dashboard/maxuncachedruns',
+        get_string('settings:maxuncachedruns', 'local_wb_dashboard'),
+        get_string('settings:maxuncachedruns_desc', 'local_wb_dashboard'),
+        0,
+        PARAM_INT
+    ));
+
     // Named detail templates: the modal bodies opened by the [toplist]
     // shortcode's per-row "see details" links (details=<name>).
     $settings->add(new admin_setting_configtextarea(

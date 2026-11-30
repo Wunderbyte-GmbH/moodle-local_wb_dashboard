@@ -69,6 +69,8 @@ $string['error:missingfilterkey'] = 'The chartfilter shortcode requires a "key" 
 $string['error:missingparam'] = 'Missing required parameter "{$a}".';
 $string['error:missingsource'] = 'The chart shortcode requires a "source" argument.';
 $string['error:noreportdata'] = 'The selected report returned no data.';
+$string['error:toomanyrows'] = 'The report returns more than {$a} rows and cannot be shown in the dashboard. Please narrow the filters or contact your administrator.';
+$string['error:toomanyruns'] = 'Too many report requests in a short time. Please wait a minute and try again.';
 $string['error:unknownbarmode'] = 'Unknown top-list bar mode "{$a}".';
 $string['error:unknowncharttype'] = 'Unknown chart type "{$a}".';
 $string['error:unknowndetailtemplate'] = 'No detail template named "{$a}" is configured (see the "Detail templates" admin setting).';
@@ -109,6 +111,10 @@ $string['settings:maxfilteroptions_desc'] = 'How many options a select filter ma
     . 'from scanning a report\'s rows (optionsfield=...). A dropdown over a large population — every user of the '
     . 'site, say — needs a higher value than the default 500, or its list is silently cut short; a lower value '
     . 'keeps very long dropdowns off the page. Options declared by a report\'s own select filter are never capped.';
+$string['settings:maxreportrows'] = 'Maximum report rows';
+$string['settings:maxreportrows_desc'] = 'The most rows one report run may return to the dashboard. A larger result is refused with an error rather than cut off, because cut-off data would give wrong totals. 0 disables the limit. Exports are not affected.';
+$string['settings:maxuncachedruns'] = 'Maximum uncached report runs per minute';
+$string['settings:maxuncachedruns_desc'] = 'How many report runs one user may trigger per minute. Only requests that are not served from the cache are counted. A page with 30 charts needs 30 runs per filter change, so choose a value several times above the load of your largest dashboard. 0 disables the limit.';
 $string['shortcode:chart'] = 'Render a chart from a data source (type, source and filters configurable).';
 $string['shortcode:chartfilter'] = 'Render a page-level filter control that all charts on the page react to.';
 $string['shortcode:digits'] = 'Render a single numeric value (number, count or percentage) as a styleable field.';

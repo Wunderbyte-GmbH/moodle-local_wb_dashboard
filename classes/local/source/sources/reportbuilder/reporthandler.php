@@ -30,6 +30,9 @@ use core_reportbuilder\manager;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class reporthandler {
+    /** @var int Default cap on the rows of one report run. */
+    public const DEFAULT_MAX_ROWS = 50000;
+
     /** @var int Report ID. */
     public int $reportid;
 
@@ -51,6 +54,18 @@ class reporthandler {
     }
 
     /**
+     * The most rows one report run may return (maxreportrows admin setting).
+     *
+     * An unset setting falls back to the default; 0 disables the cap.
+     *
+     * @return int
+     */
+    private static function max_rows(): int {
+        $configured = get_config('local_wb_dashboard', 'maxreportrows');
+        return $configured === false ? self::DEFAULT_MAX_ROWS : max(0, (int)$configured);
+    }
+
+    /**
      * Return the report's formatted rows (cached).
      *
      * @return array
@@ -60,6 +75,15 @@ class reporthandler {
             $table = dashboard_report_table::create_with_filters($this->reportid, $this->filtervalues);
             $table->setup();
             $table->query_db(0, false);
+
+            // The query counted its rows: refuse an oversized result before
+            // any row is formatted. Truncating instead would silently produce
+            // wrong totals.
+            $maxrows = self::max_rows();
+            if ($maxrows > 0 && (int)$table->totalrows > $maxrows) {
+                $table->close_recordset();
+                throw new \moodle_exception('error:toomanyrows', 'local_wb_dashboard', '', $maxrows);
+            }
 
             $this->reportrows = [];
             foreach ($table->rawdata as $record) {
