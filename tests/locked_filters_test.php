@@ -187,7 +187,7 @@ final class locked_filters_test extends \advanced_testcase {
 
         $this->setUser($ann);
         // Ann tries to see Bob's rows: the submitted value must be discarded.
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -197,8 +197,8 @@ final class locked_filters_test extends \advanced_testcase {
             ]),
             [['key' => 'firstname', 'type' => 'text', 'value' => 'Bob']],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $config = json_decode($result['payload'], true);
         $this->assertSame(['Ann One'], $config['data']['labels']);
@@ -215,7 +215,7 @@ final class locked_filters_test extends \advanced_testcase {
         $this->setUser($user);
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('error:lockedfilternovalue', 'local_wb_dashboard', 'firstname'));
-        get_chart_data::execute(
+        $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -225,8 +225,8 @@ final class locked_filters_test extends \advanced_testcase {
             ]),
             [],
             '',
-            ''
-        );
+            '',
+        ]);
     }
 
     public function test_chartfilter_shortcode_renders_static_value_when_locked(): void {
@@ -307,7 +307,7 @@ final class locked_filters_test extends \advanced_testcase {
         $reportid = $this->create_users_report();
 
         $this->setAdminUser();
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -317,8 +317,8 @@ final class locked_filters_test extends \advanced_testcase {
             ]),
             [['key' => 'firstname', 'type' => 'text', 'value' => 'Bob']],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $config = json_decode($result['payload'], true);
         $this->assertSame(['Bob Two'], $config['data']['labels']);
@@ -340,7 +340,7 @@ final class locked_filters_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('error:lockedfilternotsupported', 'local_wb_dashboard', 'region'));
-        get_chart_data::execute(
+        $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -350,8 +350,8 @@ final class locked_filters_test extends \advanced_testcase {
             ]),
             [],
             '',
-            ''
-        );
+            '',
+        ]);
     }
 
     /**
@@ -372,7 +372,7 @@ final class locked_filters_test extends \advanced_testcase {
         ];
         \core_reportbuilder\local\helpers\user_filter_manager::set($reportid, $stored);
 
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -382,8 +382,8 @@ final class locked_filters_test extends \advanced_testcase {
             ]),
             [['key' => 'firstname', 'type' => 'text', 'value' => 'Bob']],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $config = json_decode($result['payload'], true);
         $this->assertSame(['Bob Two'], $config['data']['labels']);
@@ -403,7 +403,7 @@ final class locked_filters_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('error:toomanyrows', 'local_wb_dashboard', 1));
-        get_chart_data::execute(
+        $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -413,8 +413,8 @@ final class locked_filters_test extends \advanced_testcase {
             ]),
             [],
             '',
-            ''
-        );
+            '',
+        ]);
     }
 
     /**
@@ -437,5 +437,119 @@ final class locked_filters_test extends \advanced_testcase {
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('error:toomanyruns', 'local_wb_dashboard'));
         \local_wb_dashboard\local\source\run_limiter::register();
+    }
+
+    /**
+     * A definition that differs from what the shortcode signed is refused:
+     * another report, or the fixed filters dropped.
+     */
+    public function test_tampered_definition_is_refused(): void {
+        $this->resetAfterTest();
+        $this->getDataGenerator()->create_user(['firstname' => 'Ann', 'lastname' => 'One']);
+        $reportid = $this->create_users_report();
+        $this->setAdminUser();
+
+        $pairs = $this->pairs([
+            'report' => $reportid,
+            'categoryfield' => 'user:fullname',
+            'valuefield' => 'user:fullname',
+        ]);
+        $fixed = [['key' => 'firstname', 'type' => 'select', 'value' => 'Ann']];
+        $signature = \local_wb_dashboard\local\security\definition_signer::sign_data('reportbuilder', $pairs, $fixed);
+
+        // Untouched, the signed definition is served and the fixed filter applies.
+        $result = get_chart_data::execute('reportbuilder', 'bar', $pairs, [], '', '', true, 0.0, $fixed, $signature);
+        $this->assertSame(['Ann One'], json_decode($result['payload'], true)['data']['labels']);
+
+        // Dropping the fixed filter invalidates the signature.
+        try {
+            get_chart_data::execute('reportbuilder', 'bar', $pairs, [], '', '', true, 0.0, [], $signature);
+            $this->fail('A definition without its fixed filters must be refused.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('error:invalidsignature', $e->errorcode);
+        }
+
+        // So does a missing signature.
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('error:invalidsignature', 'local_wb_dashboard'));
+        get_chart_data::execute('reportbuilder', 'bar', $pairs);
+    }
+
+    /**
+     * local/wb_dashboard:viewreportdata lets a locked user read a report
+     * through the dashboard without being in its audience; without a lock, or
+     * without the capability, the report stays closed.
+     */
+    public function test_capability_opens_reports_to_locked_users_only(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->create_region_field();
+        set_config('lockedfilters', 'firstname=region', 'local_wb_dashboard');
+
+        // A report nobody is in the audience of.
+        /** @var generator $rbgenerator */
+        $rbgenerator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
+        $report = $rbgenerator->create_report(['name' => 'Closed', 'source' => users::class, 'default' => 0]);
+        $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
+        $rbgenerator->create_filter(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:firstname']);
+
+        $ann = $this->getDataGenerator()->create_user(
+            ['firstname' => 'Ann', 'lastname' => 'One', 'profile_field_region' => 'Ann']
+        );
+        $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastname' => 'Two']);
+        $this->setUser($ann);
+
+        // Locked, but neither audience nor capability: no access.
+        $this->assertFalse(\local_wb_dashboard\local\access\report_access::can_view($report));
+        $this->assertFalse(\core_reportbuilder\permission::can_view_report($report));
+
+        // With the capability the dashboard opens, restricted to the locked value...
+        $roleid = $DB->get_field('role', 'id', ['shortname' => 'user'], MUST_EXIST);
+        assign_capability('local/wb_dashboard:viewreportdata', CAP_ALLOW, $roleid, \context_system::instance());
+        $this->assertTrue(\local_wb_dashboard\local\access\report_access::can_view($report));
+        $result = $this->execute_signed(get_chart_data::class, [
+            'reportbuilder',
+            'bar',
+            $this->pairs([
+                'report' => $report->get('id'),
+                'categoryfield' => 'user:fullname',
+                'valuefield' => 'user:fullname',
+            ]),
+        ]);
+        $this->assertSame(['Ann One'], json_decode($result['payload'], true)['data']['labels']);
+
+        // ...while the core report UI stays closed.
+        $this->assertFalse(\core_reportbuilder\permission::can_view_report($report));
+
+        // Without any lock applying to the user the capability opens nothing.
+        set_config('lockedfilters', '', 'local_wb_dashboard');
+        $this->assertFalse(\local_wb_dashboard\local\access\report_access::can_view($report));
+    }
+
+    /**
+     * Call a dashboard web service the way a server-rendered widget does: with
+     * the signature of its definition.
+     *
+     * @param string $class External function class.
+     * @param array $args Positional arguments of its execute() method.
+     * @return array
+     */
+    private function execute_signed(string $class, array $args): array {
+        $named = [];
+        foreach ((new \ReflectionMethod($class, 'execute'))->getParameters() as $index => $parameter) {
+            if (array_key_exists($index, $args)) {
+                $named[$parameter->getName()] = $args[$index];
+            }
+        }
+        $signer = \local_wb_dashboard\local\security\definition_signer::class;
+        $named['signature'] = $class === \local_wb_dashboard\external\get_filter_options::class
+            ? $signer::sign_options(
+                $named['source'],
+                $named['sourceparams'] ?? [],
+                $named['field'] ?? '',
+                $named['groupfield'] ?? ''
+            )
+            : $signer::sign_data($named['source'], $named['sourceparams'] ?? [], $named['fixedfilters'] ?? []);
+        return $class::execute(...$named);
     }
 }

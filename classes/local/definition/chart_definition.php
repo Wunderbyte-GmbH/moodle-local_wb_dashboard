@@ -16,6 +16,8 @@
 
 namespace local_wb_dashboard\local\definition;
 
+use local_wb_dashboard\local\security\definition_signer;
+
 /**
  * A serializable, complete description of one chart.
  *
@@ -212,6 +214,7 @@ class chart_definition {
             'centertext'   => $this->displayopts['centertext'] ?? true,
             'target'       => (float)($this->displayopts['target'] ?? 0),
             'fixedfilters' => $this->fixedfilters,
+            'signature'    => definition_signer::sign_data($this->source, $pairs, $this->fixedfilters),
         ];
     }
 }

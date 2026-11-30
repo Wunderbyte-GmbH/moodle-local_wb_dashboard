@@ -22,7 +22,7 @@ use core_reportbuilder\local\filters\select;
 use core_reportbuilder\local\filters\text;
 use core_reportbuilder\local\filters\user as userfilter;
 use core_reportbuilder\manager;
-use core_reportbuilder\permission;
+use local_wb_dashboard\local\access\report_access;
 use local_wb_dashboard\local\dto\chart_data;
 use local_wb_dashboard\local\dto\filter_constraint;
 use local_wb_dashboard\local\source\aggregating_source;
@@ -321,7 +321,7 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
             if ($persistent->get('type') !== \core_reportbuilder\local\report\base::TYPE_CUSTOM_REPORT) {
                 throw new \moodle_exception('error:invalidreportid', 'local_wb_dashboard');
             }
-            permission::require_can_view_report($persistent);
+            report_access::require_can_view($persistent);
         }
     }
 

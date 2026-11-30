@@ -17,6 +17,7 @@
 namespace local_wb_dashboard\local\filter;
 
 use local_wb_dashboard\local\dto\filter_constraint;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\grouped_option_provider_interface;
 use local_wb_dashboard\local\source\option_provider_interface;
 use local_wb_dashboard\local\source\pipeline;
@@ -86,6 +87,7 @@ final class dynamic_options {
             'sourceparams' => $pairs,
             'field' => $field,
             'groupfield' => $groupfield,
+            'signature' => definition_signer::sign_options($resolved['name'], $pairs, $field, $groupfield),
         ];
     }
 

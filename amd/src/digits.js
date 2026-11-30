@@ -73,8 +73,11 @@ const createController = (root) => {
             label: wsargs.label || '',
             decimals: wsargs.decimals || 0,
             unit: wsargs.unit || '',
-            filtervalues: fixedFilters.concat(
-                Filterbus.valuesFor(consumes).filter((fv) => fixedKeys.indexOf(fv.key) === -1))
+            // The definition is signed server-side: the fixed filters and
+            // the signature go back exactly as they were rendered.
+            fixedfilters: fixedFilters,
+            signature: wsargs.signature || '',
+            filtervalues: Filterbus.valuesFor(consumes).filter((fv) => fixedKeys.indexOf(fv.key) === -1)
         };
         Ajax.call([{methodname: 'local_wb_dashboard_get_digits_data', args: args}])[0]
             .then((result) => {

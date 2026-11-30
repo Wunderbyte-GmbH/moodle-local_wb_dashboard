@@ -22,6 +22,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\pipeline;
 use local_wb_dashboard\local\toplist\toplist_reducer;
 use moodle_exception;
@@ -74,6 +75,17 @@ class get_toplist_data extends external_api {
             'max' => new external_value(PARAM_FLOAT, 'Fixed bar maximum (barmode "max")', VALUE_DEFAULT, 0),
             'decimals' => new external_value(PARAM_INT, 'Decimal places (0-6) for the value', VALUE_DEFAULT, 0),
             'suffix' => new external_value(PARAM_TEXT, 'Suffix appended to the value (e.g. "/5", "%")', VALUE_DEFAULT, ''),
+            'fixedfilters' => new external_multiple_structure(
+                new external_single_structure([
+                    'key' => new external_value(PARAM_ALPHANUMEXT, 'Logical filter key'),
+                    'type' => new external_value(PARAM_ALPHA, 'Filter type'),
+                    'value' => new external_value(PARAM_RAW, 'Fixed value'),
+                ]),
+                'Fixed filter values of the widget definition (signed)',
+                VALUE_DEFAULT,
+                []
+            ),
+            'signature' => new external_value(PARAM_ALPHANUM, 'Signature of the widget definition', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -89,6 +101,8 @@ class get_toplist_data extends external_api {
      * @param float $max
      * @param int $decimals
      * @param string $suffix
+     * @param array $fixedfilters
+     * @param string $signature
      * @return array
      */
     public static function execute(
@@ -100,7 +114,9 @@ class get_toplist_data extends external_api {
         string $barmode = 'relative',
         float $max = 0.0,
         int $decimals = 0,
-        string $suffix = ''
+        string $suffix = '',
+        array $fixedfilters = [],
+        string $signature = ''
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'source' => $source,
@@ -112,10 +128,20 @@ class get_toplist_data extends external_api {
             'max' => $max,
             'decimals' => $decimals,
             'suffix' => $suffix,
+            'fixedfilters' => $fixedfilters,
+            'signature' => $signature,
         ]);
 
         require_login();
         self::validate_context(context_system::instance());
+
+        // The definition (source, params, fixed filters) must be exactly what
+        // the shortcode rendered; fixed filters then win over page filters.
+        definition_signer::require_valid(
+            definition_signer::sign_data($params['source'], $params['sourceparams'], $params['fixedfilters']),
+            $params['signature']
+        );
+        $params['filtervalues'] = pipeline::merge_fixed_filters($params['fixedfilters'], $params['filtervalues']);
 
         if (!toplist_reducer::is_valid_barmode($params['barmode'])) {
             throw new moodle_exception('error:unknownbarmode', 'local_wb_dashboard', '', $params['barmode']);

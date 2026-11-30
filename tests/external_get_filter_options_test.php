@@ -68,18 +68,18 @@ final class external_get_filter_options_test extends \advanced_testcase {
         $pairs = [['name' => 'report', 'value' => (string)$reportid]];
 
         // Unscoped: every lastname (site users such as admin included).
-        $all = get_filter_options::execute('reportbuilder', $pairs, 'lastname');
+        $all = $this->execute_signed(get_filter_options::class, ['reportbuilder', $pairs, 'lastname']);
         $this->assertSame([], array_diff(['Alpha', 'Beta', 'Gamma'], $this->values($all)));
         $this->assertSame([], $all['groups']);
 
-        $ann = get_filter_options::execute('reportbuilder', $pairs, 'lastname', '', [
+        $ann = $this->execute_signed(get_filter_options::class, ['reportbuilder', $pairs, 'lastname', '', [
             ['key' => 'firstname', 'type' => 'select', 'value' => 'Ann'],
-        ]);
+        ]]);
         $this->assertEqualsCanonicalizing(['Alpha', 'Beta'], $this->values($ann));
 
-        $bob = get_filter_options::execute('reportbuilder', $pairs, 'lastname', '', [
+        $bob = $this->execute_signed(get_filter_options::class, ['reportbuilder', $pairs, 'lastname', '', [
             ['key' => 'firstname', 'type' => 'select', 'value' => 'Bob'],
-        ]);
+        ]]);
         $this->assertSame(['Gamma'], $this->values($bob));
     }
 
@@ -89,9 +89,9 @@ final class external_get_filter_options_test extends \advanced_testcase {
         $reportid = $this->build_names_report();
         $pairs = [['name' => 'report', 'value' => (string)$reportid]];
 
-        $result = get_filter_options::execute('reportbuilder', $pairs, 'lastname', 'firstname', [
+        $result = $this->execute_signed(get_filter_options::class, ['reportbuilder', $pairs, 'lastname', 'firstname', [
             ['key' => 'firstname', 'type' => 'select', 'value' => 'Ann'],
-        ]);
+        ]]);
 
         $this->assertSame([], $result['options']);
         $this->assertCount(1, $result['groups']);
@@ -113,13 +113,13 @@ final class external_get_filter_options_test extends \advanced_testcase {
         // A viewer locked to firstname "Ann" asks for Bob's lastnames.
         $viewer = $this->getDataGenerator()->create_user(['profile_field_fname' => 'Ann']);
         $this->setUser($viewer);
-        $result = get_filter_options::execute(
+        $result = $this->execute_signed(get_filter_options::class, [
             'reportbuilder',
             [['name' => 'report', 'value' => (string)$reportid]],
             'lastname',
             '',
-            [['key' => 'firstname', 'type' => 'select', 'value' => 'Bob']]
-        );
+            [['key' => 'firstname', 'type' => 'select', 'value' => 'Bob']],
+        ]);
 
         $this->assertEqualsCanonicalizing(['Alpha', 'Beta'], $this->values($result));
     }
@@ -135,7 +135,11 @@ final class external_get_filter_options_test extends \advanced_testcase {
 
         $this->setUser($this->getDataGenerator()->create_user());
         $this->expectException(\moodle_exception::class);
-        get_filter_options::execute('reportbuilder', [['name' => 'report', 'value' => (string)$report->get('id')]], 'lastname');
+        $this->execute_signed(get_filter_options::class, [
+            'reportbuilder',
+            [['name' => 'report', 'value' => (string)$report->get('id')]],
+            'lastname',
+        ]);
     }
 
     public function test_unknown_source_throws(): void {
@@ -143,6 +147,33 @@ final class external_get_filter_options_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $this->expectException(\moodle_exception::class);
-        get_filter_options::execute('nosuchsource', [], 'lastname');
+        $this->execute_signed(get_filter_options::class, ['nosuchsource', [], 'lastname']);
+    }
+
+    /**
+     * Call a dashboard web service the way a server-rendered widget does: with
+     * the signature of its definition.
+     *
+     * @param string $class External function class.
+     * @param array $args Positional arguments of its execute() method.
+     * @return array
+     */
+    private function execute_signed(string $class, array $args): array {
+        $named = [];
+        foreach ((new \ReflectionMethod($class, 'execute'))->getParameters() as $index => $parameter) {
+            if (array_key_exists($index, $args)) {
+                $named[$parameter->getName()] = $args[$index];
+            }
+        }
+        $signer = \local_wb_dashboard\local\security\definition_signer::class;
+        $named['signature'] = $class === \local_wb_dashboard\external\get_filter_options::class
+            ? $signer::sign_options(
+                $named['source'],
+                $named['sourceparams'] ?? [],
+                $named['field'] ?? '',
+                $named['groupfield'] ?? ''
+            )
+            : $signer::sign_data($named['source'], $named['sourceparams'] ?? [], $named['fixedfilters'] ?? []);
+        return $class::execute(...$named);
     }
 }

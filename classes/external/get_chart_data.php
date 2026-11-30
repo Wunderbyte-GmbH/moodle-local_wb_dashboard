@@ -24,6 +24,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_wb_dashboard\local\chart\chart_director;
 use local_wb_dashboard\local\settings\chart_settings;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\pipeline;
 use moodle_exception;
 
@@ -74,6 +75,17 @@ class get_chart_data extends external_api {
             'title' => new external_value(PARAM_TEXT, 'Chart title', VALUE_DEFAULT, ''),
             'centertext' => new external_value(PARAM_BOOL, 'Show doughnut centre text', VALUE_DEFAULT, true),
             'target' => new external_value(PARAM_FLOAT, 'Manual value-axis maximum (0 = automatic)', VALUE_DEFAULT, 0.0),
+            'fixedfilters' => new external_multiple_structure(
+                new external_single_structure([
+                    'key' => new external_value(PARAM_ALPHANUMEXT, 'Logical filter key'),
+                    'type' => new external_value(PARAM_ALPHA, 'Filter type'),
+                    'value' => new external_value(PARAM_RAW, 'Fixed value'),
+                ]),
+                'Fixed filter values of the widget definition (signed)',
+                VALUE_DEFAULT,
+                []
+            ),
+            'signature' => new external_value(PARAM_ALPHANUM, 'Signature of the widget definition', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -88,6 +100,8 @@ class get_chart_data extends external_api {
      * @param string $title
      * @param bool $centertext
      * @param float $target
+     * @param array $fixedfilters
+     * @param string $signature
      * @return array
      */
     public static function execute(
@@ -98,7 +112,9 @@ class get_chart_data extends external_api {
         string $chartid = '',
         string $title = '',
         bool $centertext = true,
-        float $target = 0.0
+        float $target = 0.0,
+        array $fixedfilters = [],
+        string $signature = ''
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'source' => $source,
@@ -109,10 +125,20 @@ class get_chart_data extends external_api {
             'title' => $title,
             'centertext' => $centertext,
             'target' => $target,
+            'fixedfilters' => $fixedfilters,
+            'signature' => $signature,
         ]);
 
         require_login();
         self::validate_context(context_system::instance());
+
+        // The definition (source, params, fixed filters) must be exactly what
+        // the shortcode rendered; fixed filters then win over page filters.
+        definition_signer::require_valid(
+            definition_signer::sign_data($params['source'], $params['sourceparams'], $params['fixedfilters']),
+            $params['signature']
+        );
+        $params['filtervalues'] = pipeline::merge_fixed_filters($params['fixedfilters'], $params['filtervalues']);
 
         // Fetch normalized data (source resolve + authz + filters), then build
         // the FULL chart config.

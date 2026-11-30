@@ -23,6 +23,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use local_wb_dashboard\local\filter\dynamic_options;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\grouped_option_provider_interface;
 use local_wb_dashboard\local\source\pipeline;
 use local_wb_dashboard\local\source\source_registry;
@@ -75,6 +76,7 @@ class get_filter_options extends external_api {
                 VALUE_DEFAULT,
                 []
             ),
+            'signature' => new external_value(PARAM_ALPHANUM, 'Signature of the lookup definition', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -86,6 +88,7 @@ class get_filter_options extends external_api {
      * @param string $field
      * @param string $groupfield
      * @param array $filtervalues
+     * @param string $signature
      * @return array
      */
     public static function execute(
@@ -93,7 +96,8 @@ class get_filter_options extends external_api {
         array $sourceparams = [],
         string $field = '',
         string $groupfield = '',
-        array $filtervalues = []
+        array $filtervalues = [],
+        string $signature = ''
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'source' => $source,
@@ -101,10 +105,22 @@ class get_filter_options extends external_api {
             'field' => $field,
             'groupfield' => $groupfield,
             'filtervalues' => $filtervalues,
+            'signature' => $signature,
         ]);
 
         require_login();
         self::validate_context(context_system::instance());
+
+        // Source, params and fields must be exactly what the filter rendered.
+        definition_signer::require_valid(
+            definition_signer::sign_options(
+                $params['source'],
+                $params['sourceparams'],
+                $params['field'],
+                $params['groupfield']
+            ),
+            $params['signature']
+        );
 
         // Same pipeline as charts: resolve, allowlist, authorize, constrain.
         $source = source_registry::get($params['source']);

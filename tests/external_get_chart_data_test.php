@@ -60,7 +60,7 @@ final class external_get_chart_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Chart report', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -70,8 +70,8 @@ final class external_get_chart_data_test extends \advanced_testcase {
             ]),
             [],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $config = json_decode($result['payload'], true);
         $this->assertSame('bar', $config['type']);
@@ -93,7 +93,7 @@ final class external_get_chart_data_test extends \advanced_testcase {
         $reportb = $rbgenerator->create_report(['name' => 'Report B', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $reportb->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -102,8 +102,8 @@ final class external_get_chart_data_test extends \advanced_testcase {
             ]),
             [],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $config = json_decode($result['payload'], true);
         // One series, one bar per report, labelled with the report names.
@@ -122,11 +122,14 @@ final class external_get_chart_data_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $this->getDataGenerator()->create_custom_profile_field(
-            ['shortname' => 'region', 'name' => 'Region', 'datatype' => 'text']);
+            ['shortname' => 'region', 'name' => 'Region', 'datatype' => 'text']
+        );
         $this->getDataGenerator()->create_user(
-            ['firstname' => 'Ann', 'lastname' => 'One', 'profile_field_region' => 'LAZIO']);
+            ['firstname' => 'Ann', 'lastname' => 'One', 'profile_field_region' => 'LAZIO']
+        );
         $this->getDataGenerator()->create_user(
-            ['firstname' => 'Bob', 'lastname' => 'Two', 'profile_field_region' => 'PUGLIA']);
+            ['firstname' => 'Bob', 'lastname' => 'Two', 'profile_field_region' => 'PUGLIA']
+        );
 
         /** @var generator $rbgenerator */
         $rbgenerator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
@@ -136,7 +139,7 @@ final class external_get_chart_data_test extends \advanced_testcase {
 
         // The page filter key is the bare field shortname, exactly as a map (or
         // select) control emits it — not the report's "profilefield_"-prefixed name.
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -146,8 +149,8 @@ final class external_get_chart_data_test extends \advanced_testcase {
             ]),
             [['key' => 'region', 'type' => 'map', 'value' => 'LAZIO']],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $config = json_decode($result['payload'], true);
         $this->assertSame(['Ann One'], $config['data']['labels']);
@@ -175,7 +178,7 @@ final class external_get_chart_data_test extends \advanced_testcase {
         $rbgenerator->create_filter(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:profilefield_region']);
 
         // A filter value no user carries empties the report: an empty state, not an error.
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -185,8 +188,8 @@ final class external_get_chart_data_test extends \advanced_testcase {
             ]),
             [['key' => 'region', 'type' => 'map', 'value' => 'NOWHERE']],
             '',
-            ''
-        );
+            '',
+        ]);
 
         $this->assertTrue($result['nodata']);
         $this->assertSame('', $result['payload']);
@@ -197,7 +200,7 @@ final class external_get_chart_data_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $this->expectException(\moodle_exception::class);
-        get_chart_data::execute('nosuchsource', 'bar', [], [], '', '');
+        $this->execute_signed(get_chart_data::class, ['nosuchsource', 'bar', [], [], '', '']);
     }
 
     /**
@@ -213,7 +216,7 @@ final class external_get_chart_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Colours', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_chart_data::execute(
+        $result = $this->execute_signed(get_chart_data::class, [
             'reportbuilder',
             'bar',
             $this->pairs([
@@ -223,8 +226,8 @@ final class external_get_chart_data_test extends \advanced_testcase {
             ]),
             [],
             $chartid,
-            ''
-        );
+            '',
+        ]);
         $config = json_decode($result['payload'], true);
         $background = $config['data']['datasets'][0]['backgroundColor'];
         // Bars carry a per-bar colour list; a doughnut a single string.
@@ -255,5 +258,32 @@ final class external_get_chart_data_test extends \advanced_testcase {
 
         // A different chart id with no override still follows the palette.
         $this->assertSame(\wbdashboardpalette_standard\palette::DEFAULTS[0], $this->first_bar_color('cdeadbeef0002'));
+    }
+
+    /**
+     * Call a dashboard web service the way a server-rendered widget does: with
+     * the signature of its definition.
+     *
+     * @param string $class External function class.
+     * @param array $args Positional arguments of its execute() method.
+     * @return array
+     */
+    private function execute_signed(string $class, array $args): array {
+        $named = [];
+        foreach ((new \ReflectionMethod($class, 'execute'))->getParameters() as $index => $parameter) {
+            if (array_key_exists($index, $args)) {
+                $named[$parameter->getName()] = $args[$index];
+            }
+        }
+        $signer = \local_wb_dashboard\local\security\definition_signer::class;
+        $named['signature'] = $class === \local_wb_dashboard\external\get_filter_options::class
+            ? $signer::sign_options(
+                $named['source'],
+                $named['sourceparams'] ?? [],
+                $named['field'] ?? '',
+                $named['groupfield'] ?? ''
+            )
+            : $signer::sign_data($named['source'], $named['sourceparams'] ?? [], $named['fixedfilters'] ?? []);
+        return $class::execute(...$named);
     }
 }

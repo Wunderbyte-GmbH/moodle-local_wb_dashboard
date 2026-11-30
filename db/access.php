@@ -18,7 +18,7 @@
  * Capabilities for local_wb_dashboard.
  *
  * This is a coarse gate only. Each data source enforces its own object-level
- * access (e.g. reportbuilder_source calls require_can_view_report()).
+ * access (e.g. reportbuilder_source calls report_access::require_can_view()).
  *
  * @package    local_wb_dashboard
  * @copyright  2026 Wunderbyte GmbH
@@ -48,5 +48,17 @@ $capabilities = [
         'archetypes'   => [
             'manager' => CAP_ALLOW,
         ],
+    ],
+
+    // Read custom report data through dashboard widgets without being in the
+    // report's audience (so the core report UI stays closed). Only takes
+    // effect for users with at least one locked filter, whose values are then
+    // forced on every query; see local\access\report_access. Granted to no
+    // role by default.
+    'local/wb_dashboard:viewreportdata' => [
+        'riskbitmask'  => RISK_PERSONAL,
+        'captype'      => 'read',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes'   => [],
     ],
 ];

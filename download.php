@@ -31,11 +31,11 @@
 
 declare(strict_types=1);
 
-use core_reportbuilder\local\report\base;
 use core_reportbuilder\manager;
-use core_reportbuilder\permission;
 use core_reportbuilder\table\custom_report_table_view_filterset;
 use core_table\local\filter\integer_filter;
+use local_wb_dashboard\local\access\report_access;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\pipeline;
 use local_wb_dashboard\local\source\sources\reportbuilder\dashboard_report_table;
 use local_wb_dashboard\local\source\sources\reportbuilder\reportbuilder_source;
@@ -48,12 +48,13 @@ require_sesskey();
 $reportid = required_param('id', PARAM_INT);
 $download = required_param('download', PARAM_ALPHA);
 $filtersjson = optional_param('filters', '', PARAM_RAW);
+$signature = required_param('sig', PARAM_ALPHANUM);
+
+// The link is rendered and signed by the [downloadreport] shortcode.
+definition_signer::require_valid(definition_signer::sign_download($reportid), $signature);
 
 $reportpersistent = new \core_reportbuilder\local\models\report($reportid);
-if ($reportpersistent->get('type') !== base::TYPE_CUSTOM_REPORT) {
-    throw new \core_reportbuilder\exception\report_access_exception();
-}
-permission::require_can_view_report($reportpersistent);
+report_access::require_can_view($reportpersistent);
 
 $enabledformats = core_plugin_manager::instance()->get_enabled_plugins('dataformat');
 if (!isset($enabledformats[$download])) {

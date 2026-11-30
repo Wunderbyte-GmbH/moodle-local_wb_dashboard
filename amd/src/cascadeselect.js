@@ -250,6 +250,7 @@ export default {
                 sourceparams: wsargs.sourceparams || [],
                 field: wsargs.field || '',
                 groupfield: wsargs.groupfield || '',
+                signature: wsargs.signature || '',
                 filtervalues: filtervalues
             };
             Ajax.call([{methodname: 'local_wb_dashboard_get_filter_options', args: args}])[0]

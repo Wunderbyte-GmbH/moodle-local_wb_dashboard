@@ -96,8 +96,11 @@ const createController = (root) => {
             max: wsargs.max || 0,
             decimals: wsargs.decimals || 0,
             suffix: wsargs.suffix || '',
-            filtervalues: fixedFilters.concat(
-                Filterbus.valuesFor(consumes).filter((fv) => fixedKeys.indexOf(fv.key) === -1))
+            // The definition is signed server-side: the fixed filters and
+            // the signature go back exactly as they were rendered.
+            fixedfilters: fixedFilters,
+            signature: wsargs.signature || '',
+            filtervalues: Filterbus.valuesFor(consumes).filter((fv) => fixedKeys.indexOf(fv.key) === -1)
         };
         Ajax.call([{methodname: 'local_wb_dashboard_get_toplist_data', args: args}])[0]
             .then((result) => {

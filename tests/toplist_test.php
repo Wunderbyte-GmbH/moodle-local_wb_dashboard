@@ -215,11 +215,11 @@ final class toplist_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Users', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:firstname']);
 
-        $result = get_toplist_data::execute('reportbuilder', [
+        $result = $this->execute_signed(get_toplist_data::class, ['reportbuilder', [
             ['name' => 'report', 'value' => (string)$report->get('id')],
             ['name' => 'categoryfield', 'value' => 'user:firstname'],
             ['name' => 'aggregation', 'value' => 'count'],
-        ], [], 1);
+        ], [], 1]);
 
         $this->assertCount(1, $result['rows']);
         $this->assertSame(1, $result['rows'][0]['rank']);
@@ -247,12 +247,12 @@ final class toplist_test extends \advanced_testcase {
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:firstname']);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:username']);
 
-        $result = get_toplist_data::execute('reportbuilder', [
+        $result = $this->execute_signed(get_toplist_data::class, ['reportbuilder', [
             ['name' => 'report', 'value' => (string)$report->get('id')],
             ['name' => 'categoryfield', 'value' => 'user:firstname'],
             ['name' => 'idfield', 'value' => 'user:username'],
             ['name' => 'aggregation', 'value' => 'count'],
-        ], [], 1);
+        ], [], 1]);
 
         $this->assertSame('Alpha', $result['rows'][0]['label']);
         // The first-seen Alpha row supplies the id; either Alpha is acceptable
@@ -270,11 +270,11 @@ final class toplist_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage(get_string('error:invalidreportid', 'local_wb_dashboard'));
-        get_toplist_data::execute('reportbuilder', [
+        $this->execute_signed(get_toplist_data::class, ['reportbuilder', [
             ['name' => 'report', 'value' => '999999'],
             ['name' => 'categoryfield', 'value' => 'user:firstname'],
             ['name' => 'aggregation', 'value' => 'count'],
-        ]);
+        ]]);
     }
 
     /**
@@ -380,5 +380,32 @@ final class toplist_test extends \advanced_testcase {
         $definition = toplist_definition::create_definition_from_shortcode_args($args + ['bars' => '0']);
         $this->assertFalse($definition->displayopts['bars']);
         $this->assertArrayNotHasKey('bars', $definition->sourceparams);
+    }
+
+    /**
+     * Call a dashboard web service the way a server-rendered widget does: with
+     * the signature of its definition.
+     *
+     * @param string $class External function class.
+     * @param array $args Positional arguments of its execute() method.
+     * @return array
+     */
+    private function execute_signed(string $class, array $args): array {
+        $named = [];
+        foreach ((new \ReflectionMethod($class, 'execute'))->getParameters() as $index => $parameter) {
+            if (array_key_exists($index, $args)) {
+                $named[$parameter->getName()] = $args[$index];
+            }
+        }
+        $signer = \local_wb_dashboard\local\security\definition_signer::class;
+        $named['signature'] = $class === \local_wb_dashboard\external\get_filter_options::class
+            ? $signer::sign_options(
+                $named['source'],
+                $named['sourceparams'] ?? [],
+                $named['field'] ?? '',
+                $named['groupfield'] ?? ''
+            )
+            : $signer::sign_data($named['source'], $named['sourceparams'] ?? [], $named['fixedfilters'] ?? []);
+        return $class::execute(...$named);
     }
 }

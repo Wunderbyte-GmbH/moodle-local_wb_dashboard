@@ -25,6 +25,7 @@ use core_external\external_value;
 use local_wb_dashboard\local\digits\digits_reducer;
 use local_wb_dashboard\local\digits\digits_result;
 use local_wb_dashboard\local\dto\chart_data;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\pipeline;
 use moodle_exception;
 
@@ -72,6 +73,17 @@ class get_digits_data extends external_api {
             'label' => new external_value(PARAM_TEXT, 'Field label override', VALUE_DEFAULT, ''),
             'decimals' => new external_value(PARAM_INT, 'Decimal places (0-6)', VALUE_DEFAULT, 0),
             'unit' => new external_value(PARAM_TEXT, 'Unit suffix (percent mode always uses %)', VALUE_DEFAULT, ''),
+            'fixedfilters' => new external_multiple_structure(
+                new external_single_structure([
+                    'key' => new external_value(PARAM_ALPHANUMEXT, 'Logical filter key'),
+                    'type' => new external_value(PARAM_ALPHA, 'Filter type'),
+                    'value' => new external_value(PARAM_RAW, 'Fixed value'),
+                ]),
+                'Fixed filter values of the widget definition (signed)',
+                VALUE_DEFAULT,
+                []
+            ),
+            'signature' => new external_value(PARAM_ALPHANUM, 'Signature of the widget definition', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -85,6 +97,8 @@ class get_digits_data extends external_api {
      * @param string $label
      * @param int $decimals
      * @param string $unit
+     * @param array $fixedfilters
+     * @param string $signature
      * @return array
      */
     public static function execute(
@@ -94,7 +108,9 @@ class get_digits_data extends external_api {
         array $filtervalues = [],
         string $label = '',
         int $decimals = 0,
-        string $unit = ''
+        string $unit = '',
+        array $fixedfilters = [],
+        string $signature = ''
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'source' => $source,
@@ -104,10 +120,20 @@ class get_digits_data extends external_api {
             'label' => $label,
             'decimals' => $decimals,
             'unit' => $unit,
+            'fixedfilters' => $fixedfilters,
+            'signature' => $signature,
         ]);
 
         require_login();
         self::validate_context(context_system::instance());
+
+        // The definition (source, params, fixed filters) must be exactly what
+        // the shortcode rendered; fixed filters then win over page filters.
+        definition_signer::require_valid(
+            definition_signer::sign_data($params['source'], $params['sourceparams'], $params['fixedfilters']),
+            $params['signature']
+        );
+        $params['filtervalues'] = pipeline::merge_fixed_filters($params['fixedfilters'], $params['filtervalues']);
 
         if (!digits_reducer::is_valid_mode($params['display'])) {
             throw new moodle_exception('error:unknowndisplaymode', 'local_wb_dashboard', '', $params['display']);

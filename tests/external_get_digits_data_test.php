@@ -57,14 +57,14 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Users', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_digits_data::execute(
+        $result = $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'count',
             $this->pairs([
                 'reports' => $report->get('id'),
                 'aggregation' => 'count',
-            ])
-        );
+            ]),
+        ]);
 
         $this->assertFalse($result['ispercent']);
         // At least the two users created above (plus the admin/guest).
@@ -85,7 +85,7 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Delta', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_digits_data::execute(
+        $result = $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'percent',
             $this->pairs([
@@ -93,8 +93,8 @@ final class external_get_digits_data_test extends \advanced_testcase {
                 'fieldbase' => 'user:fullname',
                 'idtotal' => $report->get('id'),
                 'fieldtotal' => 'user:fullname',
-            ])
-        );
+            ]),
+        ]);
 
         $this->assertTrue($result['ispercent']);
         $this->assertStringEndsWith('%', $result['formatted']);
@@ -115,14 +115,14 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $whole = $rbgenerator->create_report(['name' => 'Whole', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $whole->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_digits_data::execute(
+        $result = $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'percent',
             $this->pairs([
                 'reports' => $part->get('id') . ',' . $whole->get('id'),
                 'aggregation' => 'count',
-            ])
-        );
+            ]),
+        ]);
 
         $this->assertTrue($result['ispercent']);
         $this->assertEqualsWithDelta(100.0, $result['value'], 0.0001);
@@ -138,13 +138,13 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Users', 'source' => users::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'user:fullname']);
 
-        $result = get_digits_data::execute(
+        $result = $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'count',
             $this->pairs(['reports' => $report->get('id'), 'aggregation' => 'count']),
             [],
-            'Active users'
-        );
+            'Active users',
+        ]);
 
         $this->assertSame('Active users', $result['label']);
     }
@@ -159,15 +159,15 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Courses', 'source' => courses::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'course:fullname']);
 
-        $result = get_digits_data::execute(
+        $result = $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'count',
             $this->pairs([
                 'report' => $report->get('id'),
                 'categoryfield' => 'course:fullname',
                 'aggregation' => 'count',
-            ])
-        );
+            ]),
+        ]);
 
         $this->assertFalse($result['ispercent']);
         $this->assertSame(0.0, $result['value']);
@@ -183,7 +183,7 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $report = $rbgenerator->create_report(['name' => 'Courses', 'source' => courses::class, 'default' => 0]);
         $rbgenerator->create_column(['reportid' => $report->get('id'), 'uniqueidentifier' => 'course:fullname']);
 
-        $result = get_digits_data::execute(
+        $result = $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'percent',
             $this->pairs([
@@ -191,8 +191,8 @@ final class external_get_digits_data_test extends \advanced_testcase {
                 'fieldbase' => 'course:fullname',
                 'idtotal' => $report->get('id'),
                 'fieldtotal' => 'course:fullname',
-            ])
-        );
+            ]),
+        ]);
 
         $this->assertTrue($result['ispercent']);
         $this->assertSame(0.0, $result['value']);
@@ -210,14 +210,14 @@ final class external_get_digits_data_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         $this->expectExceptionMessage('fieldbase');
-        get_digits_data::execute(
+        $this->execute_signed(get_digits_data::class, [
             'reportbuilder',
             'percent',
             $this->pairs([
                 'idbase' => $report->get('id'),
                 'idtotal' => $report->get('id'),
-            ])
-        );
+            ]),
+        ]);
     }
 
     public function test_unknown_display_mode_throws(): void {
@@ -225,7 +225,7 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $this->expectException(\moodle_exception::class);
-        get_digits_data::execute('reportbuilder', 'bogus', []);
+        $this->execute_signed(get_digits_data::class, ['reportbuilder', 'bogus', []]);
     }
 
     public function test_unknown_source_throws(): void {
@@ -233,6 +233,33 @@ final class external_get_digits_data_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $this->expectException(\moodle_exception::class);
-        get_digits_data::execute('nosuchsource', 'number', []);
+        $this->execute_signed(get_digits_data::class, ['nosuchsource', 'number', []]);
+    }
+
+    /**
+     * Call a dashboard web service the way a server-rendered widget does: with
+     * the signature of its definition.
+     *
+     * @param string $class External function class.
+     * @param array $args Positional arguments of its execute() method.
+     * @return array
+     */
+    private function execute_signed(string $class, array $args): array {
+        $named = [];
+        foreach ((new \ReflectionMethod($class, 'execute'))->getParameters() as $index => $parameter) {
+            if (array_key_exists($index, $args)) {
+                $named[$parameter->getName()] = $args[$index];
+            }
+        }
+        $signer = \local_wb_dashboard\local\security\definition_signer::class;
+        $named['signature'] = $class === \local_wb_dashboard\external\get_filter_options::class
+            ? $signer::sign_options(
+                $named['source'],
+                $named['sourceparams'] ?? [],
+                $named['field'] ?? '',
+                $named['groupfield'] ?? ''
+            )
+            : $signer::sign_data($named['source'], $named['sourceparams'] ?? [], $named['fixedfilters'] ?? []);
+        return $class::execute(...$named);
     }
 }

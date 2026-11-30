@@ -101,6 +101,29 @@ class pipeline {
     }
 
     /**
+     * Put a widget's (signed) fixed filter values in front of the submitted
+     * page filter values, dropping any submitted value for a fixed key.
+     *
+     * @param array $fixedfilters List of {key, type, value} from the widget definition.
+     * @param array $filtervalues List of {key, type, value} submitted by the client.
+     * @return array
+     */
+    public static function merge_fixed_filters(array $fixedfilters, array $filtervalues): array {
+        if (empty($fixedfilters)) {
+            return $filtervalues;
+        }
+        $fixedkeys = [];
+        foreach ($fixedfilters as $fixed) {
+            $fixedkeys[\core_text::strtolower((string)$fixed['key'])] = true;
+        }
+        $free = array_filter(
+            $filtervalues,
+            static fn(array $fv): bool => !isset($fixedkeys[\core_text::strtolower((string)$fv['key'])])
+        );
+        return array_merge(array_values($fixedfilters), array_values($free));
+    }
+
+    /**
      * Allowlist WS name/value source params against what the source declares
      * it needs; anything else is dropped.
      *

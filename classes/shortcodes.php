@@ -19,7 +19,7 @@ namespace local_wb_dashboard;
 use core\output\html_writer;
 use core_reportbuilder\local\report\base as report_base;
 use core_reportbuilder\manager;
-use core_reportbuilder\permission;
+use local_wb_dashboard\local\access\report_access;
 use local_wb_dashboard\local\chart\chart_type;
 use local_wb_dashboard\local\definition\chart_definition;
 use local_wb_dashboard\local\definition\digits_definition;
@@ -31,6 +31,7 @@ use local_wb_dashboard\local\filter\filter_factory;
 use local_wb_dashboard\local\filter\locked_filters;
 use local_wb_dashboard\local\filter\page_filter_state;
 use local_wb_dashboard\local\palette\palette_manager;
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\source\source_registry;
 
 /**
@@ -343,9 +344,7 @@ class shortcodes {
             // Only custom reports have user-scoped filters to apply.
             return get_string('error:invalidreportid', 'local_wb_dashboard');
         }
-        try {
-            permission::require_can_view_report($persistent);
-        } catch (\Throwable $e) {
+        if (!report_access::can_view($persistent)) {
             // No access: render nothing instead of a broken button.
             return '';
         }
@@ -354,6 +353,7 @@ class shortcodes {
             'id' => $reportid,
             'download' => $format,
             'sesskey' => sesskey(),
+            'sig' => definition_signer::sign_download($reportid),
         ]);
 
         $context = [

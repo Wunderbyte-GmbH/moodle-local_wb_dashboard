@@ -16,6 +16,7 @@
 
 namespace local_wb_dashboard\local\definition;
 
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\toplist\toplist_reducer;
 
 /**
@@ -190,6 +191,7 @@ class toplist_definition {
             'decimals'     => $this->displayopts['decimals'],
             'suffix'       => $this->displayopts['suffix'],
             'fixedfilters' => $this->fixedfilters,
+            'signature'    => definition_signer::sign_data($this->source, $pairs, $this->fixedfilters),
         ];
     }
 

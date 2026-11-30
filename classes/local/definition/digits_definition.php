@@ -16,6 +16,7 @@
 
 namespace local_wb_dashboard\local\definition;
 
+use local_wb_dashboard\local\security\definition_signer;
 use local_wb_dashboard\local\digits\digits_reducer;
 
 /**
@@ -148,6 +149,7 @@ class digits_definition {
             'decimals'     => $this->displayopts['decimals'] ?? 0,
             'unit'         => $this->displayopts['unit'] ?? '',
             'fixedfilters' => $this->fixedfilters,
+            'signature'    => definition_signer::sign_data($this->source, $pairs, $this->fixedfilters),
         ];
     }
 
