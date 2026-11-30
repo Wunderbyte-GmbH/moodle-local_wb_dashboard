@@ -104,7 +104,12 @@ class detail_templates {
      * Substitution happens before the shortcodes filter parses the result, so
      * the values must not be able to alter the surrounding syntax: quotes and
      * square brackets (shortcode arg/tag delimiters), semicolons (the
-     * fixedfilters pair separator) and control characters are stripped.
+     * fixedfilters pair separator) and control characters are stripped. The
+     * template renders unfiltered (noclean), so angle brackets and backticks
+     * go as well: a value can never open a tag in an HTML position. Apostrophes
+     * are kept for real-world names, so a placeholder must not be used inside
+     * a single-quoted HTML attribute, and inside a shortcode argument it must
+     * be enclosed in double quotes.
      * Everything else — letters including umlauts, digits, spaces, commas,
      * apostrophes, colons — survives, so real-world names stay usable.
      *
@@ -115,7 +120,7 @@ class detail_templates {
      */
     public static function substitute(string $template, string $id, string $label): string {
         $sanitize = fn(string $value): string =>
-            trim((string)preg_replace('/["\[\];\x00-\x1f\x7f]/u', '', $value));
+            trim((string)preg_replace('/["\x60<>\[\];\x00-\x1f\x7f]/u', '', $value));
         return str_replace(
             [self::PLACEHOLDER_ID, self::PLACEHOLDER_LABEL],
             [$sanitize($id), $sanitize($label)],

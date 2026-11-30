@@ -139,22 +139,27 @@ class grouped_select_filter extends base_filter {
         $groups = [];
         $resolved = $this->dynamic_source();
         if ($resolved !== null) {
-            $constraints = [];
-            if ($this->is_dependent()) {
-                $constraints = dynamic_options::render_constraints($resolved['source'], $resolved['params']);
-                if ($constraints === null) {
-                    return [];
-                }
+            // Locked (server-forced) constraints always scope the options, so a
+            // restricted user never sees values from outside their restriction.
+            $constraints = dynamic_options::render_constraints($resolved['source'], $resolved['params']);
+            if ($constraints === null) {
+                return [];
             }
-            $groups = dynamic_options::groups(
-                $resolved['name'],
-                $resolved['source'],
-                $resolved['params'],
-                $this->group_field(),
-                $this->value_field(),
-                $this->scope_value(),
-                $constraints
-            );
+            try {
+                $groups = dynamic_options::groups(
+                    $resolved['name'],
+                    $resolved['source'],
+                    $resolved['params'],
+                    $this->group_field(),
+                    $this->value_field(),
+                    $this->scope_value(),
+                    $constraints
+                );
+            } catch (\moodle_exception $e) {
+                // E.g. a locked key the report cannot apply: no options at all
+                // rather than unscoped ones.
+                return [];
+            }
             if (empty($groups) && !empty($constraints)) {
                 // Scoped and empty: an unscoped static list would be wrong.
                 return [];

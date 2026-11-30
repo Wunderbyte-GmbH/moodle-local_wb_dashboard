@@ -142,8 +142,7 @@ final class downloadreport_test extends \advanced_testcase {
         $this->assertSame('Alice', $values['user:firstname_value']);
 
         // Applying them (what download.php does) filters the report rows.
-        $report->set_filter_values($values);
-        $rows = (new reporthandler($reportid))->return_data();
+        $rows = (new reporthandler($reportid, $values))->return_data();
         $this->assertCount(1, $rows);
         $this->assertStringContainsString('Alice', json_encode(reset($rows)));
     }

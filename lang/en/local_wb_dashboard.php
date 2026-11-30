@@ -63,6 +63,7 @@ $string['entity:quizcompletion'] = 'Quiz completion';
 $string['error:invalidfieldcombination'] = 'The "valuefields"/"remainderof" parameters need at least one value field and cannot be combined with "stackfield" or aggregation=count.';
 $string['error:invalidreportid'] = 'Invalid or missing report id.';
 $string['error:lockedfilterinvalidvalue'] = 'Your assigned value for the filter "{$a}" is not a valid option of the report filter. Please contact your administrator.';
+$string['error:lockedfilternotsupported'] = 'The report cannot apply the filter "{$a}" that is assigned to you, so no data is shown. Please contact your administrator.';
 $string['error:lockedfilternovalue'] = 'No value is assigned to you for the filter "{$a}". Please contact your administrator.';
 $string['error:missingfilterkey'] = 'The chartfilter shortcode requires a "key" argument.';
 $string['error:missingparam'] = 'Missing required parameter "{$a}".';

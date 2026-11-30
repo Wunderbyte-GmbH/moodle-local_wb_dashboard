@@ -77,8 +77,8 @@ final class detail_templates_test extends \advanced_testcase {
     }
 
     /**
-     * Placeholders substitute; quotes, brackets, semicolons and control
-     * characters are stripped from the values so row data can never alter the
+     * Placeholders substitute; quotes, backticks, angle and square brackets,
+     * semicolons and control characters are stripped from the values so row data can never alter the
      * template's shortcode syntax — while real-world names survive.
      */
     public function test_substitute_sanitizes_values(): void {
@@ -91,6 +91,10 @@ final class detail_templates_test extends \advanced_testcase {
             $out
         );
         $this->assertStringNotContainsString('"courseid:5"', $out);
+
+        // Markup cannot be smuggled into an HTML position of the template.
+        $out = detail_templates::substitute('<h3>{{label}}</h3>', '1', '<img src=x onerror=alert(1)>');
+        $this->assertSame('<h3>img src=x onerror=alert(1)</h3>', $out);
 
         // Real names keep umlauts, commas, apostrophes and colons.
         $out = detail_templates::substitute('{{label}}', '1', "Mathematik für Anfänger: Teil 1, O'Brien");

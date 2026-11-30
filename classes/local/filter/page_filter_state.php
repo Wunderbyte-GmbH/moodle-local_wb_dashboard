@@ -31,6 +31,15 @@ class page_filter_state {
     /** Maximum number of filter keys stored per page (the WS input is user-controlled). */
     private const MAX_KEYS = 50;
 
+    /** Maximum number of pages remembered per user; the least recently written one is dropped beyond it. */
+    private const MAX_PAGES = 30;
+
+    /** Maximum length of a page identifier (the WS input is user-controlled). */
+    private const MAX_PAGEID_LENGTH = 100;
+
+    /** Key suffix of the per-user list of stored page ids; reserved, so it is rejected as a page id. */
+    private const INDEX_SUFFIX = '__pageindex';
+
     /** Maximum stored length of a single filter value. */
     private const MAX_VALUE_LENGTH = 1333;
 
@@ -92,6 +101,29 @@ class page_filter_state {
      */
     public static function set(string $pageid, array $values): void {
         global $USER;
+
+        // The cache is site-wide and never expires, so what one user may put
+        // there is bounded: no guests (they all share one user id), no
+        // oversized page ids and a fixed number of pages per user.
+        $pageid = clean_param($pageid, PARAM_ALPHANUMEXT);
+        if (
+            !isloggedin() || isguestuser() || $pageid === '' || $pageid === self::INDEX_SUFFIX
+            || \core_text::strlen($pageid) > self::MAX_PAGEID_LENGTH
+        ) {
+            return;
+        }
+        $userid = (int)$USER->id;
+        $cache = self::cache();
+
+        $indexkey = $userid . '_' . self::INDEX_SUFFIX;
+        $pages = $cache->get($indexkey);
+        $pages = is_array($pages) ? array_values(array_diff($pages, [$pageid])) : [];
+        $pages[] = $pageid;
+        while (count($pages) > self::MAX_PAGES) {
+            $cache->delete(self::cache_key($userid, (string)array_shift($pages)));
+        }
+        $cache->set($indexkey, $pages);
+
         $clean = [];
         foreach ($values as $key => $value) {
             if (count($clean) >= self::MAX_KEYS) {
@@ -102,6 +134,6 @@ class page_filter_state {
                 $clean[$key] = \core_text::substr((string)$value, 0, self::MAX_VALUE_LENGTH);
             }
         }
-        self::cache()->set(self::cache_key((int)$USER->id, $pageid), $clean);
+        $cache->set(self::cache_key($userid, $pageid), $clean);
     }
 }

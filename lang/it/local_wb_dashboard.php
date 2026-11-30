@@ -61,6 +61,7 @@ $string['entity:activityprogress'] = 'Avanzamento del completamento delle attivi
 $string['error:invalidfieldcombination'] = 'I parametri "valuefields"/"remainderof" richiedono almeno un campo valore e non possono essere combinati con "stackfield" o aggregation=count.';
 $string['error:invalidreportid'] = 'ID del report non valido o mancante.';
 $string['error:lockedfilterinvalidvalue'] = 'Il valore assegnato al filtro "{$a}" non è un\'opzione valida del filtro del report. Contatta l\'amministratore.';
+$string['error:lockedfilternotsupported'] = 'Il report non può applicare il filtro "{$a}" che ti è stato assegnato, quindi non vengono mostrati dati. Contatta l\'amministratore.';
 $string['error:lockedfilternovalue'] = 'Nessun valore ti è stato assegnato per il filtro "{$a}". Contatta l\'amministratore.';
 $string['error:missingfilterkey'] = 'Lo shortcode chartfilter richiede un argomento "key".';
 $string['error:missingparam'] = 'Parametro obbligatorio "{$a}" mancante.';

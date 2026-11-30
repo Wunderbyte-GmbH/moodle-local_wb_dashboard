@@ -61,6 +61,7 @@ $string['entity:activityprogress'] = 'Fortschritt beim Aktivitätsabschluss';
 $string['error:invalidfieldcombination'] = 'Die Parameter "valuefields"/"remainderof" benötigen mindestens ein Wertefeld und können nicht mit "stackfield" oder aggregation=count kombiniert werden.';
 $string['error:invalidreportid'] = 'Ungültige oder fehlende Berichts-ID.';
 $string['error:lockedfilterinvalidvalue'] = 'Der Ihnen zugewiesene Wert für den Filter "{$a}" ist keine gültige Option des Berichtsfilters. Bitte wenden Sie sich an Ihre Administration.';
+$string['error:lockedfilternotsupported'] = 'Der Bericht kann den Ihnen zugewiesenen Filter "{$a}" nicht anwenden, daher werden keine Daten angezeigt. Bitte wenden Sie sich an Ihre Administration.';
 $string['error:lockedfilternovalue'] = 'Für den Filter "{$a}" ist Ihnen kein Wert zugewiesen. Bitte wenden Sie sich an Ihre Administration.';
 $string['error:missingfilterkey'] = 'Der Shortcode chartfilter benötigt ein Argument "key".';
 $string['error:missingparam'] = 'Erforderlicher Parameter "{$a}" fehlt.';

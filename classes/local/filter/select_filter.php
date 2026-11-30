@@ -116,20 +116,25 @@ class select_filter extends base_filter {
     private function resolve_options(): array {
         $resolved = $this->dynamic_source();
         if ($resolved !== null) {
-            $constraints = [];
-            if ($this->is_dependent()) {
-                $constraints = dynamic_options::render_constraints($resolved['source'], $resolved['params']);
-                if ($constraints === null) {
-                    return [];
-                }
+            // Locked (server-forced) constraints always scope the options, so a
+            // restricted user never sees values from outside their restriction.
+            $constraints = dynamic_options::render_constraints($resolved['source'], $resolved['params']);
+            if ($constraints === null) {
+                return [];
             }
-            $options = dynamic_options::options(
-                $resolved['name'],
-                $resolved['source'],
-                $resolved['params'],
-                $this->options_field(),
-                $constraints
-            );
+            try {
+                $options = dynamic_options::options(
+                    $resolved['name'],
+                    $resolved['source'],
+                    $resolved['params'],
+                    $this->options_field(),
+                    $constraints
+                );
+            } catch (\moodle_exception $e) {
+                // E.g. a locked key the report cannot apply: no options at all
+                // rather than unscoped ones.
+                return [];
+            }
             if (!empty($options) || !empty($constraints)) {
                 return $options;
             }

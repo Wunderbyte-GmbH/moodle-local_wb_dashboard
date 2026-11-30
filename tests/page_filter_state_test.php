@@ -54,4 +54,31 @@ final class page_filter_state_test extends \advanced_testcase {
         $this->assertSame('', page_filter_state::get_value('dashb', 'k'));
         $this->assertSame('one', page_filter_state::get_value('dasha', 'k'));
     }
+
+    public function test_guests_and_oversized_page_ids_are_not_stored(): void {
+        $this->resetAfterTest();
+
+        $this->setGuestUser();
+        page_filter_state::set('dash', ['k' => 'guest']);
+        $this->assertSame('', page_filter_state::get_value('dash', 'k'));
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $longid = str_repeat('a', 101);
+        page_filter_state::set($longid, ['k' => 'long']);
+        $this->assertSame('', page_filter_state::get_value($longid, 'k'));
+    }
+
+    public function test_pages_per_user_are_bounded(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        // One page more than the limit of 30: the oldest one is dropped.
+        for ($i = 0; $i <= 30; $i++) {
+            page_filter_state::set('page' . $i, ['k' => 'v' . $i]);
+        }
+
+        $this->assertSame('', page_filter_state::get_value('page0', 'k'));
+        $this->assertSame('v1', page_filter_state::get_value('page1', 'k'));
+        $this->assertSame('v30', page_filter_state::get_value('page30', 'k'));
+    }
 }

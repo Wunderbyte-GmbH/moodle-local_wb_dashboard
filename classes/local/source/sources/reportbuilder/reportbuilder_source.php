@@ -20,6 +20,7 @@ use core_reportbuilder\local\filters\date;
 use core_reportbuilder\local\filters\number;
 use core_reportbuilder\local\filters\select;
 use core_reportbuilder\local\filters\text;
+use core_reportbuilder\local\filters\user as userfilter;
 use core_reportbuilder\manager;
 use core_reportbuilder\permission;
 use local_wb_dashboard\local\dto\chart_data;
@@ -29,6 +30,7 @@ use local_wb_dashboard\local\source\grouped_option_provider_interface;
 use local_wb_dashboard\local\source\option_provider_interface;
 use local_wb_dashboard\local\source\shapable_source;
 use local_wb_dashboard\local\source\shaping\shaper;
+use local_wb_dashboard\local\source\user_dependent_source;
 
 /**
  * Report Builder data source.
@@ -40,15 +42,18 @@ use local_wb_dashboard\local\source\shaping\shaper;
  * shaping code of its own.
  *
  * Filters are applied the report-native way: constraints are translated into the
- * report's own filter values (via Report Builder's user_filter_manager), applied
- * around the query and then restored so no state leaks into the report UI.
+ * report's own filter values and applied in memory by {@see dashboard_report_table};
+ * the user's stored filter state of the report is never read or written.
  *
  * @package    local_wb_dashboard
  * @copyright  2026 Wunderbyte GmbH
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class reportbuilder_source implements aggregating_source, grouped_option_provider_interface, option_provider_interface,
-        shapable_source {
+        shapable_source, user_dependent_source {
+    /** @var int Maximum number of reports one request may run (the id list is client-supplied). */
+    private const MAX_REPORTS = 50;
+
     /** @var int Default cap for options derived by scanning report rows. */
     private const MAX_DYNAMIC_OPTIONS = 500;
 
@@ -320,6 +325,34 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
         }
     }
 
+    /**
+     * Whether a report's result depends on who is viewing it, so that it must
+     * not be shared between users through the cache.
+     *
+     * Detects the case core offers out of the box: a condition using the user
+     * filter's "current user" operator.
+     *
+     * @param array $sourceparams
+     * @return bool
+     */
+    #[\Override]
+    public function is_user_dependent(array $sourceparams): bool {
+        foreach ($this->report_ids($sourceparams) as $reportid) {
+            $report = manager::get_report_from_id($reportid);
+            $values = $report->get_condition_values();
+            foreach ($report->get_active_conditions(false) as $condition) {
+                if (!is_a($condition->get_filter_class(), userfilter::class, true)) {
+                    continue;
+                }
+                $operator = $values[$condition->get_unique_identifier() . '_operator'] ?? null;
+                if ($operator !== null && (int)$operator === userfilter::USER_CURRENT) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     #[\Override]
     public function fetch(array $sourceparams, array $constraints): chart_data {
         return shaper::shape($this, $sourceparams, $constraints);
@@ -327,7 +360,7 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
 
     /**
      * Run a report with the recognized constraints applied as report-native
-     * filter values, restoring the user's prior filter state afterwards.
+     * filter values.
      *
      * @param int|string $datasetid Report id.
      * @param filter_constraint[] $constraints
@@ -341,8 +374,11 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
 
     /**
      * Run a callback against a report with the recognized constraints applied
-     * as report-native filter values, restoring the user's prior filter state
-     * afterwards.
+     * as report-native filter values.
+     *
+     * The values are applied in memory only: the user's stored filter state of
+     * the report is neither read nor written, so parallel requests cannot
+     * interfere and personal report filters never reach the shared cache.
      *
      * @param int $reportid
      * @param filter_constraint[] $constraints
@@ -352,20 +388,7 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
     private function with_constraints(int $reportid, array $constraints, callable $query): ?array {
         $report = manager::get_report_from_id($reportid);
         $filtervalues = $this->build_filter_values($report, $constraints);
-        $handler = new reporthandler($reportid);
-
-        if (empty($filtervalues)) {
-            return $query($handler);
-        }
-
-        // Apply our values on top of the user's current ones, query, then restore.
-        $previous = $report->get_filter_values();
-        try {
-            $report->set_filter_values(array_merge($previous, $filtervalues));
-            return $query($handler);
-        } finally {
-            $report->set_filter_values($previous);
-        }
+        return $query(new reporthandler($reportid, $filtervalues));
     }
 
     /**
@@ -462,6 +485,9 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
         foreach (shaper::parse_id_list((string)($params['reports'] ?? '')) as $id) {
             $ids[$id] = $id;
         }
+        if (count($ids) > self::MAX_REPORTS) {
+            throw new \moodle_exception('error:invalidreportid', 'local_wb_dashboard');
+        }
         return array_values($ids);
     }
 
@@ -493,6 +519,16 @@ class reportbuilder_source implements aggregating_source, grouped_option_provide
         foreach ($constraints as $constraint) {
             $filter = $byidentifier[strtolower($constraint->key)] ?? null;
             if ($filter === null) {
+                if ($constraint->locked) {
+                    // A server-forced restriction this report cannot apply must
+                    // never degrade to unfiltered data: fail closed.
+                    throw new \moodle_exception(
+                        'error:lockedfilternotsupported',
+                        'local_wb_dashboard',
+                        '',
+                        s($constraint->key)
+                    );
+                }
                 continue; // This report does not map that key: ignore it.
             }
             $values += $this->constraint_to_filter_values($filter, $constraint);

@@ -21,8 +21,8 @@
  * page filter values as a JSON "filters" parameter. The values are translated
  * into the report's native filters exactly like the chart pipeline does it
  * (including server-forced locked filters, which apply even without any
- * submitted values), applied on top of the user's stored filter state for the
- * export, and restored on shutdown so the report UI keeps its own state.
+ * submitted values) and applied in memory for the export. The user's stored
+ * filter state of the report is neither used nor changed.
  *
  * @package   local_wb_dashboard
  * @copyright 2026 Wunderbyte GmbH
@@ -31,14 +31,13 @@
 
 declare(strict_types=1);
 
-use core_reportbuilder\local\helpers\user_filter_manager;
 use core_reportbuilder\local\report\base;
 use core_reportbuilder\manager;
 use core_reportbuilder\permission;
-use core_reportbuilder\table\custom_report_table_view;
 use core_reportbuilder\table\custom_report_table_view_filterset;
 use core_table\local\filter\integer_filter;
 use local_wb_dashboard\local\source\pipeline;
+use local_wb_dashboard\local\source\sources\reportbuilder\dashboard_report_table;
 use local_wb_dashboard\local\source\sources\reportbuilder\reportbuilder_source;
 
 require_once(__DIR__ . '/../../config.php');
@@ -87,17 +86,6 @@ $constraints = pipeline::build_constraints($source, $sourceparams, $filtervalues
 $report = manager::get_report_from_id($reportid);
 $values = $source->build_filter_values($report, $constraints);
 
-if (!empty($values)) {
-    // The export reads the user's stored filter state, so apply on top of it
-    // and restore on shutdown (the dataformat writer may exit before we
-    // regain control) — the report UI keeps showing the user's own filters.
-    $previous = $report->get_filter_values();
-    $report->set_filter_values(array_merge($previous, $values));
-    core_shutdown_manager::register_function(static function () use ($reportid, $previous): void {
-        user_filter_manager::set($reportid, $previous);
-    });
-}
-
 // Build the download table directly, the same way core's exporter does in
 // download mode, so the export filename can carry the generation date/time
 // (core names the file after the report alone).
@@ -107,7 +95,9 @@ $filterset->add_filter(new integer_filter('pagesize', null, [$report->get_defaul
 // Deliberately created without the download format: passing it here would make
 // the constructor instantiate the export class, which sends the HTTP headers
 // (and with them the filename) straight away, before we can name the file.
-$table = custom_report_table_view::create($reportid);
+// The page filter values are applied in memory by the table itself; the user's
+// stored filter state of the report is neither read nor changed.
+$table = dashboard_report_table::create_with_filters($reportid, $values);
 $table->set_filterset($filterset);
 
 // Now declare the download, with the report name plus a timestamp. This is what
@@ -117,4 +107,4 @@ $table->set_filterset($filterset);
 $timestamp = userdate(time(), '%d.%m.%Y-%H.%M', 99, false);
 $table->is_downloading($download, $reportpersistent->get_formatted_name() . '_' . $timestamp, $timestamp);
 
-echo $PAGE->get_renderer('core_reportbuilder')->render($table);
+$table->out($table->get_default_per_page(), false);

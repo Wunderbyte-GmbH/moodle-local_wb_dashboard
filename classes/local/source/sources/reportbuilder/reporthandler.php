@@ -19,7 +19,6 @@ namespace local_wb_dashboard\local\source\sources\reportbuilder;
 use core_reportbuilder\local\aggregation\count as countaggregation;
 use core_reportbuilder\local\aggregation\sum;
 use core_reportbuilder\manager;
-use core_reportbuilder\table\custom_report_table_view;
 
 /**
  * Runs a Report Builder report without its UI and reads formatted rows.
@@ -34,6 +33,9 @@ class reporthandler {
     /** @var int Report ID. */
     public int $reportid;
 
+    /** @var array Report-native filter values applied to the query (never the user's stored ones). */
+    private array $filtervalues;
+
     /** @var array|null Cached formatted rows. */
     private ?array $reportrows = null;
 
@@ -41,9 +43,11 @@ class reporthandler {
      * Constructor.
      *
      * @param int $reportid
+     * @param array $filtervalues Report-native filter values, applied in memory.
      */
-    public function __construct(int $reportid) {
+    public function __construct(int $reportid, array $filtervalues = []) {
         $this->reportid = $reportid;
+        $this->filtervalues = $filtervalues;
     }
 
     /**
@@ -53,7 +57,7 @@ class reporthandler {
      */
     public function return_data(): array {
         if ($this->reportrows === null) {
-            $table = custom_report_table_view::create($this->reportid);
+            $table = dashboard_report_table::create_with_filters($this->reportid, $this->filtervalues);
             $table->setup();
             $table->query_db(0, false);
 

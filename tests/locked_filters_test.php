@@ -323,4 +323,70 @@ final class locked_filters_test extends \advanced_testcase {
         $config = json_decode($result['payload'], true);
         $this->assertSame(['Bob Two'], $config['data']['labels']);
     }
+
+    /**
+     * A locked key the requested report has no filter for must abort the
+     * request instead of silently returning unfiltered data.
+     */
+    public function test_pipeline_fails_closed_when_report_cannot_apply_locked_key(): void {
+        $this->resetAfterTest();
+        $this->create_region_field();
+        // The users report only has a "firstname" filter: "region" is unmapped.
+        set_config('lockedfilters', 'region=region', 'local_wb_dashboard');
+
+        $ann = $this->getDataGenerator()->create_user(['firstname' => 'Ann', 'profile_field_region' => 'North']);
+        $reportid = $this->create_users_report();
+        $this->setUser($ann);
+
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage(get_string('error:lockedfilternotsupported', 'local_wb_dashboard', 'region'));
+        get_chart_data::execute(
+            'reportbuilder',
+            'bar',
+            $this->pairs([
+                'report' => $reportid,
+                'categoryfield' => 'user:fullname',
+                'valuefield' => 'user:fullname',
+            ]),
+            [],
+            '',
+            ''
+        );
+    }
+
+    /**
+     * Dashboard queries neither use nor change the filters the user saved on
+     * the report itself.
+     */
+    public function test_pipeline_ignores_and_preserves_stored_report_filters(): void {
+        $this->resetAfterTest();
+        $this->getDataGenerator()->create_user(['firstname' => 'Ann', 'lastname' => 'One']);
+        $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastname' => 'Two']);
+        $reportid = $this->create_users_report();
+        $this->setAdminUser();
+
+        // The viewer saved a personal filter on the report matching nobody.
+        $stored = [
+            'user:firstname_operator' => \core_reportbuilder\local\filters\text::IS_EQUAL_TO,
+            'user:firstname_value' => 'Nobody',
+        ];
+        \core_reportbuilder\local\helpers\user_filter_manager::set($reportid, $stored);
+
+        $result = get_chart_data::execute(
+            'reportbuilder',
+            'bar',
+            $this->pairs([
+                'report' => $reportid,
+                'categoryfield' => 'user:fullname',
+                'valuefield' => 'user:fullname',
+            ]),
+            [['key' => 'firstname', 'type' => 'text', 'value' => 'Bob']],
+            '',
+            ''
+        );
+
+        $config = json_decode($result['payload'], true);
+        $this->assertSame(['Bob Two'], $config['data']['labels']);
+        $this->assertEquals($stored, \core_reportbuilder\local\helpers\user_filter_manager::get($reportid));
+    }
 }

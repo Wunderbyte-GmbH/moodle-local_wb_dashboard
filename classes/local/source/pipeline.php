@@ -35,6 +35,12 @@ use moodle_exception;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class pipeline {
+    /** @var int Maximum number of client-submitted filter values per request. */
+    private const MAX_FILTER_VALUES = 50;
+
+    /** @var int Maximum length of one client-submitted filter value. */
+    private const MAX_FILTER_VALUE_LENGTH = 1333;
+
     /**
      * Resolve a source and fetch its normalized data for the given params/filters.
      *
@@ -55,10 +61,12 @@ class pipeline {
 
         // Serve the shaped result from cache when an identical request was
         // fetched recently. The key covers the params and every constraint —
-        // including locked per-user values — so entries are safely shared;
+        // including locked per-user values — and the user id for sources whose
+        // result depends on the viewer, so entries are safely shared;
         // require_access() above has already vetted this user.
         $cachekey = sha1(json_encode([
             $sourcename,
+            self::cache_user_scope($source, $cleanparams),
             $cleanparams,
             array_map(static fn(filter_constraint $c): array =>
                 [$c->key, $c->operator, $c->value, $c->locked], $constraints),
@@ -72,6 +80,22 @@ class pipeline {
         $data = $source->fetch($cleanparams, $constraints);
         $cache->set($cachekey, $data);
         return $data;
+    }
+
+    /**
+     * The user id a cache entry has to be scoped to: the current user when the
+     * source's result depends on the viewer, otherwise 0 (shared entry).
+     *
+     * @param source_interface $source
+     * @param array $cleanparams Allowlisted source parameters.
+     * @return int
+     */
+    public static function cache_user_scope(source_interface $source, array $cleanparams): int {
+        global $USER;
+        if ($source instanceof user_dependent_source && $source->is_user_dependent($cleanparams)) {
+            return (int)$USER->id;
+        }
+        return 0;
     }
 
     /**
@@ -125,9 +149,16 @@ class pipeline {
         // Sources map keys case-insensitively, so the client skip must be too.
         $lockedlower = array_change_key_case($locked, CASE_LOWER);
 
+        // The values come straight from the client and end up in cache keys:
+        // bound how many are accepted and how long each one may be.
+        $filtervalues = array_slice($filtervalues, 0, self::MAX_FILTER_VALUES);
+
         $supported = array_flip($source->get_supported_filter_keys($cleanparams));
         foreach ($filtervalues as $fv) {
             if ($fv['value'] === '' || !isset($supported[$fv['key']])) {
+                continue;
+            }
+            if (\core_text::strlen((string)$fv['value']) > self::MAX_FILTER_VALUE_LENGTH) {
                 continue;
             }
             if (isset($lockedlower[\core_text::strtolower($fv['key'])])) {

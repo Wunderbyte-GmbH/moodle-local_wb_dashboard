@@ -127,7 +127,7 @@ final class dynamic_options {
             return [];
         }
         $cache = \cache::make('local_wb_dashboard', 'filteroptions');
-        $cachekey = self::cache_key(['flat', $name, $field, $params], $constraints);
+        $cachekey = self::cache_key(['flat', $name, pipeline::cache_user_scope($source, $params), $field, $params], $constraints);
         $options = $cache->get($cachekey);
         if ($options === false) {
             $options = $source->get_filter_options($params, $field, $constraints);
@@ -161,7 +161,10 @@ final class dynamic_options {
             return [];
         }
         $cache = \cache::make('local_wb_dashboard', 'filteroptions');
-        $cachekey = self::cache_key(['grouped', $name, $groupfield, $valuefield, $scopevalue, $params], $constraints);
+        $cachekey = self::cache_key(
+            ['grouped', $name, pipeline::cache_user_scope($source, $params), $groupfield, $valuefield, $scopevalue, $params],
+            $constraints
+        );
         $groups = $cache->get($cachekey);
         if ($groups === false) {
             $groups = $source->get_grouped_filter_options($params, $groupfield, $valuefield, $scopevalue, $constraints);
